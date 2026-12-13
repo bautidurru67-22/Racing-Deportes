@@ -1,0 +1,32 @@
+name: Racing Deportes diario
+on:
+  schedule:
+    - cron: '0 9 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['engine/**', '.github/workflows/daily-update.yml']
+permissions:
+  contents: read
+concurrency:
+  group: racing-daily
+  cancel-in-progress: false
+jobs:
+  daily:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover
+      - name: Consultar fuentes públicas
+        run: python3 daily.py fetch
+      - name: Conciliar resultados
+        env:
+          SUPABASE_URL: https://xxezhcermghldofqpnsx.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: python3 daily.py sync
