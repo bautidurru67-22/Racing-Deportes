@@ -13,7 +13,7 @@ def tennis(a):
         cid=c['competition_id']
         comps.setdefault(cid,c)
         for i,row in enumerate(z.get('standings',[]),1):
-            rows.append(dict(standing_id='aat:'+sha(cid,z['group'])+':'+sha(row[0]),competition_id=cid,group_label=z['group'],position=i,club_id=club_id_for(row[0]),club_label=row[0],stats={'col'+str(j):v for j,v in enumerate(row[1:],1)},source_url=z['url'],content_hash=sha(row),last_seen_at=now_iso()))
+            rows.append(dict(standing_id='aat:'+sha(cid,z['group'])+':'+sha(row[0]),competition_id=cid,group_label=z['group'],position=i,club_id=club_id_for(row[0]),club_label=row[0],stats=dict(zip(('Pts','PF','S1.D1','DS','DG','PJ','PG','San','11a','11b'),row[1:])),source_url=z['url'],content_hash=sha(row),last_seen_at=now_iso()))
         for d,t,h,s,v,k in z['matches']:
             score=re.search(r'(\d+)-(\d+)',s)
             if not score or 'CONFIRMADO' not in s or not k.isdigit(): raise ValueError('AAT')
@@ -30,6 +30,10 @@ if __name__=='__main__':
     c,e,r=tennis(json.load(open(root/'Racing_AAT_2026.json')))
     for t,v in [('rd_competitions',c),('rd_events',e),('rd_standings',r),('rd_clubs',clubs_from_events(e))]:db.upsert(t,v)
     db.upsert('rd_sources',[dict(source_id=p,provider=p,name=n,sport=s,base_url=u,notes=m,access_status='pendiente_verificacion') for p,n,s,u,m in PENDING+[('aat','AAT','tenis','https://www.deportivoaat.com.ar/sis/app/','Exportación 2026'),('fmv','FMV','voley','https://metrovoley.com.ar/clubs/152','Exportación 2026')]])
+    from aat_rosters import rows as roster_rows
+    athletes,entries=roster_rows(json.loads((root/"Racing_AAT_2026.json").read_text())["teams"])
+    db.upsert("rd_athletes",athletes)
+    db.upsert("rd_roster_entries",entries)
     for t in TABLES:
         rows=db.select(t)
         if not rows:continue
