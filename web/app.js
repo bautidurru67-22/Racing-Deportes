@@ -39,7 +39,7 @@ function bindFilters() {
 function matchRow(e, comps) {
   const c = comps[e.competition_id] || {};
   const score = e.home_score != null ? `${e.home_score} - ${e.away_score}` : "vs";
-  const when = e.event_date ? `${e.event_date.slice(8, 10)}/${e.event_date.slice(5, 7)}${e.event_time ? "<br>" + esc(e.event_time) : ""}` : "s/f";
+  const when = e.event_date ? `${e.event_date.slice(8, 10)}/${e.event_date.slice(5, 7)}${e.event_time ? "<br>" + esc(e.event_time) : ""}` : "A confirmar";
   const flag = ["postponed", "suspended", "rescheduled", "result_pending"].includes(e.status) ? `<span class="badge warn">${esc({ postponed: "Postergado", suspended: "Suspendido", rescheduled: "Reprogramado", result_pending: "Resultado pendiente" }[e.status])}</span>` : "";
   const sets = e.detail && e.detail.sets ? ` · sets ${e.detail.sets.map(s => `${s.homeScore}-${s.awayScore}`).join(" ")}` : "";
   return `<div class="match"><div class="when">${when}</div><div class="t ${e.racing_side === "home" ? "r" : ""}">${esc(e.home_label)}</div><div class="sc">${score}</div><div class="t ${e.racing_side === "away" ? "r" : ""}">${esc(e.away_label)}</div>
@@ -62,13 +62,14 @@ const list = (rows, cm) => rows.length ? rows.map(e => matchRow(e, cm)).join("")
 const VIEWS = {
   async hoy() {
     const t = todayStr(); const cm = compMap();
-    const [hoy, prox, ult] = await Promise.all([
+    const [hoy, prox, ult, pendientes] = await Promise.all([
       loadEvents(`event_date=eq.${t}`, "event_time.asc", 100),
       loadEvents(`event_date=gt.${t}&status=in.(scheduled,postponed,rescheduled)`, "event_date.asc,event_time.asc", 15),
-      loadEvents(`event_date=lt.${t}&status=eq.finished`, "event_date.desc", 10)]);
-    return `${filterBox(false)}<h2>Hoy</h2>${list(hoy, cm)}<h2>Próximos partidos</h2>${list(prox, cm)}<h2>Últimos resultados</h2>${list(ult, cm)}`;
+      loadEvents(`event_date=lt.${t}&status=eq.finished`, "event_date.desc", 10),
+      loadEvents("event_date=is.null&status=eq.scheduled&round=eq.Final", "competition_id.asc", 100)]);
+    return `${filterBox(false)}<h2>Hoy</h2>${list(hoy, cm)}<h2>Próximos partidos</h2>${list(prox, cm)}${pendientes.length ? `<h2>Finales con fecha a confirmar</h2>${list(pendientes, cm)}` : ""}<h2>Últimos resultados</h2>${list(ult, cm)}`;
   },
-  async agenda() { const cm = compMap(); return `${filterBox()}<h2>Agenda</h2>${list(await loadEvents(`event_date=gte.${todayStr()}&status=neq.finished`, "event_date.asc,event_time.asc"), cm)}`; },
+  async agenda() { const cm = compMap(); return `${filterBox()}<h2>Agenda</h2>${list(await loadEvents(`or=(event_date.gte.${todayStr()},and(event_date.is.null,round.eq.Final,status.eq.scheduled))&status=neq.finished`, "event_date.asc,event_time.asc"), cm)}`; },
   async resultados() { const cm = compMap(); return `${filterBox()}<h2>Resultados</h2>${list(await loadEvents("status=eq.finished", "event_date.desc"), cm)}`; },
   async tablas() {
     const ids = state.comp ? [state.comp] : filteredComps().map(c => c.competition_id).slice(0, 40);
